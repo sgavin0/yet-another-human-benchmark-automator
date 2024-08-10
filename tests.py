@@ -1,6 +1,8 @@
 import json
 import time
 
+# bs4 should be used for getting text from the page, because selenium sometimes fails to get the text when chrome is in
+# the background
 from bs4 import BeautifulSoup
 from selenium.common.exceptions import WebDriverException
 from selenium.webdriver.common.by import By
@@ -131,13 +133,8 @@ def number_memory_test(driver):
     click_start(driver)
 
     for i in range(score - 1):
-        number = driver.find_element(By.CSS_SELECTOR, 'div.big-number, div.big-number.smaller').text
-        # bandaid fix: for some reason, if we leave this test in the background, the text just won't load for some
-        # reason. this stalls the test until the text loads (which isn't until chrome is pulled to the front manually).
-        if number == "":
-            driver.find_element(By.CSS_SELECTOR, 'div.big-number, div.big-number.smaller').click()
-            number_memory_test(driver)
-            return
+        soup = BeautifulSoup(driver.page_source, "html.parser")
+        number = soup.find("div", class_=["big-number", "big-number.smaller"]).text
         while True:
             try:
                 driver.find_element(By.CSS_SELECTOR, 'div.big-number, div.big-number.smaller')
@@ -226,8 +223,7 @@ def sequence_memory_test(driver):
 
 def typing_test(driver):
     driver.get("https://humanbenchmark.com/tests/typing")
-    page_source = driver.page_source  # I tried using selenium to get the text prompt, but it was super slow
-    soup = BeautifulSoup(page_source, "html.parser")
+    soup = BeautifulSoup(driver.page_source, "html.parser")
     letter_elements = soup.find_all("span", class_="incomplete")
     text_prompt = ""
     for letter_element in letter_elements:
@@ -262,7 +258,8 @@ def verbal_memory_test(driver):
 
     words = []
     for i in range(score):
-        current_word = driver.find_element(By.XPATH, '//div[@class="word"]').text
+        soup = BeautifulSoup(driver.page_source, "html.parser")
+        current_word = soup.find("div", class_="word").text
         if current_word in words:
             ad_helper.delete_ads(driver)
             click_seen()
@@ -272,8 +269,10 @@ def verbal_memory_test(driver):
             click_new()
     # intentionally fail because the goal score has been reached
     for i in range(3):
-        current_word = driver.find_element(By.XPATH, '//div[@class="word"]').text
+        soup = BeautifulSoup(driver.page_source, "html.parser")
+        current_word = soup.find("div", class_="word").text
         if current_word in words:
+            ad_helper.delete_ads(driver)
             click_new()
         else:
             words.append(current_word)
